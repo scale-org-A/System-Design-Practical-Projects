@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudStream | Secure GCS Uploader</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>CloudStream</h1>
+            <p>Direct-to-Cloud Signed URL Uploader</p>
+        </header>
+
+        <div class="upload-card">
+            <div class="drop-zone" id="drop-zone">
+                <div class="icon">☁️</div>
+                <p>Drag & drop or click to select</p>
+                <input type="file" id="file-input" hidden>
+            </div>
+
+            <div class="file-info" id="file-info" style="display: none;">
+                <div class="file-details">
+                    <span id="file-name-display">filename.jpg</span>
+                    <span id="file-size">0 KB</span>
+                </div>
+                <div class="mode-selector">
+                    <label>
+                        <input type="radio" name="upload-mode" value="standard" checked> Standard
+                    </label>
+                    <label>
+                        <input type="radio" name="upload-mode" value="resumable"> Resumable (Large Files)
+                    </label>
+                </div>
+                <button id="upload-btn" class="btn primary">Start Upload</button>
+            </div>
+
+            <div class="progress-container" id="progress-container" style="display: none;">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <div class="progress-stats">
+                    <span id="progress-text">0%</span>
+                    <span id="upload-speed">Uploading...</span>
+                </div>
+                <div class="control-group" id="resumable-controls" style="display: none; margin-top: 1rem;">
+                    <button id="pause-btn" class="btn-small secondary-btn">Pause</button>
+                    <button id="resume-btn" class="btn-small" style="display: none;">Resume</button>
+                </div>
+            </div>
+
+            <div class="result-card" id="result-card" style="display: none;">
+                <div class="success-icon">✓</div>
+                <h3>Upload Successful!</h3>
+                <p>The file is now stored in your GCS bucket.</p>
+                <div class="action-group">
+                    <a href="#" id="download-link" target="_blank" class="btn secondary">View / Download</a>
+                    <button onclick="location.reload()" class="btn text">Upload Another</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="list-section">
+            <div class="list-header" style="flex-direction: column; align-items: flex-start; gap: 1rem;">
+                <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
+                    <h2>Stored Files</h2>
+                    <button id="refresh-btn" class="btn text">Refresh</button>
+                </div>
+                
+                <!-- Search and Filters -->
+                <div class="controls-row" style="display: flex; gap: 1rem; width: 100%; flex-wrap: wrap;">
+                    <div class="search-box" style="flex: 1; min-width: 250px;">
+                        <input type="text" id="file-search" placeholder="Search by name..." style="width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    </div>
+                    <div class="filter-chips" style="display: flex; gap: 0.5rem;">
+                        <button class="btn-small filter-btn active" data-filter="all">All</button>
+                        <button class="btn-small filter-btn" data-filter="video/mp4">Videos</button>
+                        <button class="btn-small filter-btn" data-filter="application/pdf">PDFs</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>File Name</th>
+                            <th>Type</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="file-table-body">
+                        <!-- Rows will be added dynamically -->
+                    </tbody>
+                </table>
+                <div id="no-files" class="empty-state" style="display: none;">
+                    No files found in the database.
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Summary Modal -->
+        <div id="summary-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>AI Summary</h2>
+                    <span class="close-btn" id="close-modal">&times;</span>
+                </div>
+                <div class="modal-body">
+                    <div id="summary-loading" style="display: none;">
+                        <div class="spinner"></div>
+                        <p>Asking Gemini to summarize...</p>
+                    </div>
+                    <div id="summary-text">
+                        <!-- Summary content will appear here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Video Player Modal -->
+        <div id="video-modal" class="modal">
+            <div class="modal-content" style="max-width: 800px;">
+                <div class="modal-header">
+                    <h3>Video Stream (ABR)</h3>
+                    <span class="close" id="close-video-modal">&times;</span>
+                </div>
+                <div class="video-wrapper">
+                    <video id="video-player" controls style="width: 100%; border-radius: 12px;"></video>
+                    <div id="seek-preview" class="seek-preview"></div>
+                </div>
+                <div class="video-controls" style="margin-top: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div id="video-status" style="font-size: 0.9rem; color: #64748b;">Loading manifest...</div>
+                    <div class="quality-selector">
+                        <label for="quality-select" style="font-size: 0.8rem; color: #64748b; margin-right: 0.5rem;">Quality:</label>
+                        <select id="quality-select" class="btn-small" style="background: #f1f5f9; color: #1e293b; border: 1px solid #e2e8f0; cursor: pointer;">
+                            <option value="-1">Auto (ABR)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Google Cloud Credentials
+*.json
+!composer.json
+!package.json
+!tsconfig.json
+
+# IDE
+.idea/
+.vscode/
+
+# Build
+target/
+bin/
+out/
+node_modules/
+dist/
+build/
+.mvn/
+*.jar
+*.class
+.DS_Store
